@@ -4,6 +4,38 @@ A running log of notable changes, newest first. The latest entry's highlights
 are mirrored (in friendlier wording) in the in-app **What's New** modal via
 `src/changelog.ts`.
 
+## v0.2.5
+
+### Glasses
+- **Album art can be turned off** from Settings. With it off, the result and
+  history-detail screens reflow so the track text uses the full width instead
+  of leaving a gap where the art would be.
+- Album art is encoded as a **4-bit grayscale PNG** instead of the canvas
+  default RGBA, which is what the display actually renders and cuts the bytes
+  crossing the SDK bridge.
+- History detail now sits in an evenly spaced panel (the same gap on all four
+  sides of the art) and stacks two date lines underneath.
+- Repeat finds show **"Caught again on"** plus an **"Identified Nx"** tally.
+- Error text shown on the glasses is now plain language, collapsed to a single
+  truncated line. Technical detail goes to the Debug panel instead.
+
+### Phone app
+- Settings gained an **Enable on-Glass Album Art** toggle, on by default.
+- Expanded history entries show the same first and last dates plus a count
+  badge, matching the glasses wording.
+
+### Under the hood
+- Recognition **retries once** when the service rate-limits, and a **6 second
+  cooldown** between searches stops back-to-back Rerun taps from burning
+  requests. A rate-limited search now says so in plain language.
+- Recognition responses are parsed by hand so a non-JSON body reports its
+  status and a snippet, instead of an opaque "Unexpected token '<'".
+- History entries keep their original identified date, tracking repeats with a
+  separate last-seen date and a count. Import merges these instead of
+  overwriting.
+- Album art timings (fetch, decode, encode, bridge push) are reported to the
+  Debug panel.
+
 ## v0.2.4
 
 ### Glasses

@@ -7,9 +7,11 @@ export interface ChangelogEntry {
 }
 
 export const CHANGELOG: ChangelogEntry = {
-  version: '0.2.4',
+  version: '0.2.5',
   changes: [
-    'Album art now shows on your glasses, using the copy saved with each song',
-    "Tidied up this What's New card so it reads more comfortably",
+    'Album art on the glasses can now be turned off in Settings, for a dimmer and more private display',
+    'Album art loads faster, and the glasses layout tidies itself up when art is off',
+    'Songs you find more than once now show a count and the date you last caught them',
+    'Searching too quickly no longer fails with a confusing error, it just asks you to wait a moment',
   ],
 }
