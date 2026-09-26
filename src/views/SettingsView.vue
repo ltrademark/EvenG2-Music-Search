@@ -49,6 +49,19 @@
         </button>
       </div>
 
+      <div class="row row--inline">
+        <span class="row__label">Enable on-Glass Album Art</span>
+        <button
+          class="switch"
+          :class="{ 'switch--on': form.showAlbumArt }"
+          role="switch"
+          :aria-checked="form.showAlbumArt"
+          @click="form.showAlbumArt = !form.showAlbumArt"
+        >
+          <span class="switch__knob" />
+        </button>
+      </div>
+
       <DebugPanel v-if="debugUnlocked" :entries="debug" @clear="$emit('clear-debug')" />
     </div>
 
@@ -138,6 +151,7 @@ export default defineComponent({
   font-size: 17px;
   font-weight: 700;
 }
+
 
 .row__value {
   font-size: 16px;

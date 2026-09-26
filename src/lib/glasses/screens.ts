@@ -231,9 +231,29 @@ export async function setListeningStatus(content: string): Promise<void> {
 export const stopWave = () => wave.stop()
 
 /** #4 Result — album art + track info + Go Back / Rerun. */
-export async function showResult(match: TrackMatch): Promise<void> {
+export async function showResult(match: TrackMatch, showArt = true): Promise<void> {
   nextId = 1
   const artSize = 130
+  const rerun = 'Rerun ●'
+  const infoW = CANVAS_W - 2 * PAD
+  const rerunC = textC('rerun', {
+    x: CANVAS_W - Math.ceil(getTextWidth(rerun)) - PAD,
+    y: CANVAS_H - LINE_H - 4,
+    w: Math.ceil(getTextWidth(rerun)) + 8,
+    content: rerun,
+  })
+
+  if (!showArt) {
+    await commit({
+      text: [
+        textC('info', { x: PAD, y: 36, w: infoW, h: 150, content: trackLines(match, infoW), capture: true }),
+        bottomLeft('goback', '●● Go Back'),
+        rerunC,
+      ],
+    })
+    return
+  }
+
   const art = new ImageContainerProperty({
     xPosition: PAD,
     yPosition: PAD,
@@ -242,18 +262,11 @@ export async function showResult(match: TrackMatch): Promise<void> {
     containerID: 100,
     containerName: 'art',
   })
-  const rerun = 'Rerun ●'
-  const infoW = CANVAS_W - 2 * PAD
   await commit({
     text: [
       textC('info', { x: PAD, y: 146, w: infoW, h: 110, content: trackLines(match, infoW), capture: true }),
       bottomLeft('goback', '●● Go Back'),
-      textC('rerun', {
-        x: CANVAS_W - Math.ceil(getTextWidth(rerun)) - PAD,
-        y: CANVAS_H - LINE_H - 4,
-        w: Math.ceil(getTextWidth(rerun)) + 8,
-        content: rerun,
-      }),
+      rerunC,
     ],
     images: [art],
   })
@@ -322,23 +335,64 @@ export async function showHistoryEmpty(): Promise<void> {
   })
 }
 
-/** #7 History detail — boxed art + info, date, Go Back. */
-export async function showHistoryDetail(match: TrackMatch): Promise<void> {
+/** #7 History detail — boxed art + info, dates, Go Back. */
+// One gap on every side of the art, so the box hugs it evenly.
+const BOX_X = 4
+const BOX_GAP = 16
+const ART = 130
+const ART_X = BOX_X + BOX_GAP
+const ART_Y = BOX_X + BOX_GAP
+const BOX_H = BOX_GAP + ART + BOX_GAP
+const DATE_Y = BOX_X + BOX_H + 8
+
+export async function showHistoryDetail(match: TrackMatch, showArt = true): Promise<void> {
   nextId = 1
   const artSize = 130
-  const box = textC('box', { x: 4, y: 4, w: CANVAS_W - 8, h: 190, content: '', border: 1, radius: 6 })
-  const infoW = CANVAS_W - 170 - 20
-  const info = textC('info', { x: 170, y: 24, w: infoW, h: 120, content: trackLines(match, infoW), capture: true })
-  const date = textC('date', { x: PAD, y: 205, w: CANVAS_W - 2 * PAD, content: `Identified on [ ${formatDate(match.identifiedAt)} ]` })
+  const box = textC('box', { x: BOX_X, y: BOX_X, w: CANVAS_W - 2 * BOX_X, h: BOX_H, content: '', border: 1, radius: 6 })
+  const dateW = CANVAS_W - 2 * PAD
+  const dates: TextContainerProperty[] = [
+    textC('date', {
+      x: PAD,
+      y: DATE_Y,
+      w: dateW,
+      content: pxTruncate(`Identified on [ ${formatDate(match.identifiedAt)} ]`, dateW),
+    }),
+  ]
+
+  const count = match.identifyCount ?? 1
+  if (count > 1) {
+    const tally = `Identified ${count}x`
+    const tallyW = Math.ceil(getTextWidth(tally)) + 8
+    dates.push(
+      textC('modified', {
+        x: PAD,
+        y: DATE_Y + LINE_H,
+        w: dateW - tallyW,
+        content: pxTruncate(`Caught again on [ ${formatDate(match.lastIdentifiedAt)} ]`, dateW - tallyW),
+      }),
+      textC('tally', { x: CANVAS_W - tallyW - PAD, y: DATE_Y + LINE_H, w: tallyW, content: tally }),
+    )
+  }
+
+  if (!showArt) {
+    const wideW = CANVAS_W - 2 * (BOX_X + BOX_GAP)
+    const wide = textC('info', { x: ART_X, y: ART_Y, w: wideW, h: 120, content: trackLines(match, wideW), capture: true })
+    await commit({ text: [box, wide, ...dates, bottomLeft('goback', '●● Go Back')] })
+    return
+  }
+
+  const infoX = ART_X + ART + 20
+  const infoW = CANVAS_W - infoX - (BOX_X + BOX_GAP)
+  const info = textC('info', { x: infoX, y: ART_Y, w: infoW, h: 120, content: trackLines(match, infoW), capture: true })
   const art = new ImageContainerProperty({
-    xPosition: 20,
-    yPosition: 24,
+    xPosition: ART_X,
+    yPosition: ART_Y,
     width: artSize,
     height: artSize,
     containerID: 100,
     containerName: 'art',
   })
-  await commit({ text: [box, info, date, bottomLeft('goback', '●● Go Back')], images: [art] })
+  await commit({ text: [box, info, ...dates, bottomLeft('goback', '●● Go Back')], images: [art] })
   await renderArt(match, 100, 'art', artSize)
 }
 

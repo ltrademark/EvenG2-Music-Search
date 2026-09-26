@@ -48,6 +48,7 @@ import SettingsView from './views/SettingsView.vue'
 import WhatsNew from './components/WhatsNew.vue'
 import { getBridge } from './lib/bridge'
 import { captureAudio } from './lib/audio/capture'
+import { setImageTrace } from './lib/glasses/image'
 import { recognize } from './lib/api/recognition'
 import { toDataUrl } from './lib/api/coverart'
 import { loadSettings, saveSettings, DEFAULT_SETTINGS, type Settings } from './lib/storage/settings'
@@ -130,6 +131,7 @@ export default defineComponent({
     },
   },
   async mounted() {
+    setImageTrace((label, detail) => this.pushDebug(label, detail))
     this.settings = await loadSettings()
     this.history = await loadHistory()
 
@@ -235,7 +237,7 @@ export default defineComponent({
           this.history = await addToHistory(match)
           this.phase = 'result'
           this.glassesScreen = 'result'
-          await showResult(match)
+          await showResult(match, this.settings.showAlbumArt)
         } else {
           this.phase = 'nomatch'
           this.glassesScreen = 'nomatch'
@@ -282,7 +284,7 @@ export default defineComponent({
       const item = this.history[index]
       if (!item) return
       this.glassesScreen = 'historyDetail'
-      await showHistoryDetail(item)
+      await showHistoryDetail(item, this.settings.showAlbumArt)
     },
 
     cancelSearch() {
@@ -374,9 +376,13 @@ export default defineComponent({
         },
       ]
       for (const s of [...samples].reverse()) this.history = await addToHistory(s)
+      // Re-add the first one so the repeat counter and last-heard date show up.
+      for (const day of [26, 27]) {
+        this.history = await addToHistory({ ...samples[0], identifiedAt: Date.UTC(2026, 8, day) })
+      }
       this.match = samples[0]
       this.glassesScreen = 'result'
-      await showResult(samples[0])
+      await showResult(samples[0], this.settings.showAlbumArt)
     },
 
     async onSaveSettings(next: Settings) {

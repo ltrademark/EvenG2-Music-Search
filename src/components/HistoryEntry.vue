@@ -26,7 +26,13 @@
 
     <div v-if="expanded" class="entry__detail">
       <ServiceLinks :entry="entry" />
-      <div v-if="date" class="entry__date">Identified on {{ date }}</div>
+      <div class="entry__meta">
+        <span class="entry__dates">
+          <span v-if="date" class="entry__date">Identified on {{ date }}</span>
+          <span v-if="lastDate" class="entry__date">Caught again on {{ lastDate }}</span>
+        </span>
+        <span v-if="count > 1" class="entry__count">Identified {{ count }}x</span>
+      </div>
     </div>
   </div>
 </template>
@@ -59,6 +65,12 @@ export default defineComponent({
     },
     date(): string {
       return formatDate(this.entry.identifiedAt)
+    },
+    lastDate(): string {
+      return formatDate(this.entry.lastIdentifiedAt)
+    },
+    count(): number {
+      return this.entry.identifyCount ?? 1
     },
   },
   watch: {
@@ -149,8 +161,31 @@ export default defineComponent({
   padding: 0 var(--space-4) var(--space-4);
 }
 
+.entry__meta {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+
+.entry__dates {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.entry__count {
+  flex-shrink: 0;
+  padding: 2px var(--space-2);
+  border-radius: var(--radius-pill);
+  background: color-mix(in srgb, var(--brand-color) 18%, var(--bg));
+  color: var(--brand-color);
+  font-size: 12px;
+  font-weight: 700;
+}
+
 .entry__date {
-  text-align: right;
   font-size: 12px;
   font-style: italic;
   color: var(--text-muted);

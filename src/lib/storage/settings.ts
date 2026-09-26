@@ -10,12 +10,15 @@ export interface Settings {
   micSource: AudioInputSource
   /** Auto-start a listen when the glasses app opens (once per session). */
   autoListen: boolean
+  /** Show album art on the glasses. Off is dimmer and easier on privacy. */
+  showAlbumArt: boolean
 }
 
 export const DEFAULT_SETTINGS: Settings = {
   captureSeconds: 10,
   micSource: AudioInputSource.Glasses,
   autoListen: false,
+  showAlbumArt: true,
 }
 
 export async function loadSettings(): Promise<Settings> {
@@ -32,6 +35,7 @@ export async function loadSettings(): Promise<Settings> {
           ? AudioInputSource.Phone
           : AudioInputSource.Glasses,
       autoListen: parsed.autoListen === true,
+      showAlbumArt: parsed.showAlbumArt !== false,
     }
   } catch {
     return { ...DEFAULT_SETTINGS }

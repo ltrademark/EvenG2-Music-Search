@@ -46,8 +46,12 @@ export interface TrackMatch {
   coverArtData?: string
   /** AcoustID match confidence, 0..1. */
   score: number
-  /** Epoch millis when this match was recorded (stamped by the caller). */
+  /** Epoch millis of the FIRST time this track was identified. Never moves. */
   identifiedAt?: number
+  /** Epoch millis of the most recent identification. Only set once seen again. */
+  lastIdentifiedAt?: number
+  /** How many times this track has been identified. Absent counts as 1. */
+  identifyCount?: number
 }
 
 /** Captured audio ready for fingerprinting, plus mic-health stats. */
