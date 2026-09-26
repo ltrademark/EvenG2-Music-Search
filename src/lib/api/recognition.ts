@@ -100,11 +100,8 @@ export async function recognize(
     )
   }
 
-  // Read as text first. The relay stamps every response `application/json` but
-  // passes the upstream body through untouched, so an upstream error or block
-  // page arrives as HTML wearing a JSON content-type. A bare res.json() would
-  // surface that as an opaque "Unexpected token '<'". Parsing by hand lets the
-  // message carry the status and a snippet of what actually came back.
+  // Relay labels everything JSON but passes the body straight through, so an
+  // upstream error page lands here as HTML. Parse by hand to keep the status.
   const raw = await res.text()
   let data: any
   try {

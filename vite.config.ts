@@ -23,12 +23,8 @@ export default defineConfig({
   define: {
     __APP_VERSION__: JSON.stringify(pkg.version),
   },
-  // 5173 is load-bearing: the Windows-side portproxy and firewall rule that
-  // expose this dev server on the LAN (192.168.1.9) for on-device testing are
-  // bound to it. strictPort makes a collision fail loudly instead of letting
-  // Vite drift to 5174 — a silent drift lands the app on a neighbouring Even
-  // Hub project's origin, and the simulator webview (which caches its module
-  // graph per origin) then replays that project's modules against this server.
+  // Keep 5173. The Windows portproxy for on-device testing points at it, and
+  // strictPort stops a collision from silently drifting onto another project.
   server: {
     port: 5173,
     strictPort: true,
