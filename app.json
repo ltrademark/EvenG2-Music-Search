@@ -4,8 +4,8 @@
   "name": "MuSe",
   "version": "0.2.4",
   "changelog": "- Album art now shows on your glasses, using the copy saved with each song\n- Tidied up the What's New card so it reads more comfortably",
-  "min_app_version": "2.0.0",
-  "min_sdk_version": "0.0.11",
+  "min_app_version": "2.2.10",
+  "min_sdk_version": "0.0.16",
   "entrypoint": "index.html",
   "permissions": [
     {
