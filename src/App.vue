@@ -69,6 +69,9 @@ import type { AppPhase, DebugEntry, GlassesScreen, PhoneView, TrackMatch } from 
 
 const SPLASH_MS = 2000
 const DEBUG_UNLOCK_KEY = 'musicid.debugUnlocked'
+// The endpoint rate-limits by IP and every user shares the relay, so back-to-back
+// Rerun taps mostly just burn requests and 429 us.
+const COOLDOWN_MS = 6000
 
 interface Data {
   view: PhoneView
@@ -86,6 +89,7 @@ interface Data {
   showWhatsNew: boolean
   debugUnlocked: boolean
   autoListenedThisSession: boolean
+  lastIdentifyAt: number
 }
 
 export default defineComponent({
@@ -108,6 +112,7 @@ export default defineComponent({
       showWhatsNew: false,
       debugUnlocked: false,
       autoListenedThisSession: false,
+      lastIdentifyAt: 0,
     }
   },
   computed: {
@@ -168,6 +173,17 @@ export default defineComponent({
     /** Run the full listen → fingerprint → lookup pipeline (drives the glasses). */
     async identify() {
       if (this.busy) return
+
+      const wait = COOLDOWN_MS - (Date.now() - this.lastIdentifyAt)
+      if (this.lastIdentifyAt && wait > 0) {
+        const secs = Math.ceil(wait / 1000)
+        this.pushDebug(`Cooldown, ${secs}s left`)
+        this.glassesScreen = 'nomatch'
+        await showNoMatch(`Give it ${secs}s before searching again.`)
+        return
+      }
+      this.lastIdentifyAt = Date.now()
+
       this.match = null
       this.errorMessage = ''
       this.searchCancelled = false
@@ -205,7 +221,7 @@ export default defineComponent({
         this.pushDebug('Generating signature + querying...')
         const result = await recognize(audio, this.captureAbort?.signal)
         this.pushDebug(
-          `Recognition: ${result.matched ? 'match' : 'no match'} (sig ${result.sampleMs}ms)`,
+          `Recognition: ${result.matched ? 'match' : 'no match'} (sig ${result.sampleMs}ms)${result.retried ? ' after retry' : ''}`,
           result.match ? `${result.match.title} — ${result.match.artist}` : undefined,
           result.matched,
         )
@@ -227,8 +243,9 @@ export default defineComponent({
         }
       } catch (err) {
         stopWave()
+        const detail = (err as Error & { detail?: string }).detail
         this.errorMessage = (err as Error).message || 'Identification failed.'
-        this.pushDebug('Error', this.errorMessage, false)
+        this.pushDebug('Error', detail ?? this.errorMessage, false)
         this.phase = 'error'
         this.glassesScreen = 'nomatch'
         await showNoMatch(this.errorMessage)

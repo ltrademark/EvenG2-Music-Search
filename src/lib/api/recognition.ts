@@ -35,6 +35,37 @@ export interface RecognitionResult {
   matched: boolean
   /** Signature length in ms (for debugging). */
   sampleMs: number
+  /** True when a rate-limited first attempt was quietly retried. */
+  retried?: boolean
+}
+
+// The endpoint rate-limits hard but briefly, so one quiet retry turns most
+// 429s into a normal result instead of a dead end.
+const RETRY_MS = 2500
+const MAX_RETRY_MS = 8000
+
+const retryAfterMs = (res: Response): number => {
+  const header = Number(res.headers.get('retry-after'))
+  return Number.isFinite(header) && header > 0 ? Math.min(header * 1000, MAX_RETRY_MS) : RETRY_MS
+}
+
+const delay = (ms: number, signal?: AbortSignal): Promise<void> =>
+  new Promise((resolve) => {
+    const done = () => {
+      clearTimeout(timer)
+      signal?.removeEventListener('abort', done)
+      resolve()
+    }
+    const timer = setTimeout(done, ms)
+    signal?.addEventListener('abort', done, { once: true })
+  })
+
+// Glasses show err.message, Debug panel shows err.detail. Keep raw response
+// text out of message or it ends up printed across the lenses.
+function appError(message: string, detail?: string): Error {
+  const err = new Error(message)
+  if (detail) (err as Error & { detail?: string }).detail = detail
+  return err
 }
 
 const uuid = (): string =>
@@ -76,46 +107,64 @@ export async function recognize(
   const url = new URL(`${BASE}/discovery/v5/en/US/android/-/tag/${uuid()}/${uuid()}`)
   for (const [k, v] of Object.entries(PARAMS)) url.searchParams.append(k, v)
 
-  let res: Response
-  try {
-    res = await fetch(url.toString(), {
-      method: 'POST',
-      // User-Agent / Accept-Encoding are set by the browser and can't be overridden.
-      headers: {
-        'X-Shazam-Platform': 'IPHONE',
-        'X-Shazam-AppVersion': '14.1.0',
-        Accept: '*/*',
-        'Content-Type': 'application/json',
-        'Accept-Language': 'en',
-      },
-      body,
-      signal,
-    })
-  } catch (err) {
-    // A cross-origin fetch that's blocked surfaces only as a generic TypeError.
-    const host = new URL(BASE).host
-    throw new Error(
-      `Could not reach ${host} (${(err as Error).message}). ` +
-        'Check the recognition proxy is deployed and whitelisted in app.json.',
-    )
+  const send = async (): Promise<Response> => {
+    try {
+      return await fetch(url.toString(), {
+        method: 'POST',
+        // User-Agent / Accept-Encoding are set by the browser and can't be overridden.
+        headers: {
+          'X-Shazam-Platform': 'IPHONE',
+          'X-Shazam-AppVersion': '14.1.0',
+          Accept: '*/*',
+          'Content-Type': 'application/json',
+          'Accept-Language': 'en',
+        },
+        body,
+        signal,
+      })
+    } catch (err) {
+      // A cross-origin fetch that's blocked surfaces only as a generic TypeError.
+      throw appError(
+        'Could not reach the music service.',
+        `${new URL(BASE).host}: ${(err as Error).message}. Check the proxy is deployed and whitelisted in app.json.`,
+      )
+    }
+  }
+
+  let res = await send()
+  let retried = false
+  if (res.status === 429 && !signal?.aborted) {
+    await delay(retryAfterMs(res), signal)
+    if (!signal?.aborted) {
+      res = await send()
+      retried = true
+    }
   }
 
   // Relay labels everything JSON but passes the body straight through, so an
   // upstream error page lands here as HTML. Parse by hand to keep the status.
   const raw = await res.text()
+  const snippet = () => raw.replace(/\s+/g, ' ').trim().slice(0, 120)
+
+  // Status first. A rate-limited reply is an HTML page wearing the relay's
+  // JSON label, so parsing it would bury the useful part.
+  if (!res.ok) {
+    const retry = res.headers.get('retry-after')
+    throw appError(
+      res.status === 429
+        ? 'Too many searches right now. Give it a minute.'
+        : 'The music service is having trouble.',
+      `HTTP ${res.status} ${res.statusText || ''}${retry ? ` retry-after ${retry}` : ''}: ${snippet()}`,
+    )
+  }
+
   let data: any
   try {
     data = JSON.parse(raw)
   } catch {
-    const snippet = raw.replace(/\s+/g, ' ').trim().slice(0, 80)
-    throw new Error(
-      `Recognition service returned ${res.status} ${res.statusText || ''} (not JSON): ${snippet}`.trim(),
-    )
+    throw appError('The music service sent something unexpected.', `HTTP ${res.status} not JSON: ${snippet()}`)
   }
-  if (!res.ok) {
-    throw new Error(`Recognition service error ${res.status}: ${data?.error ?? 'unknown'}`)
-  }
-  return { match: toTrackMatch(data), matched: !!data?.matches?.length, sampleMs }
+  return { match: toTrackMatch(data), matched: !!data?.matches?.length, sampleMs, retried }
 }
 
 /** Map a recognition response to our TrackMatch, or null if no usable match. */

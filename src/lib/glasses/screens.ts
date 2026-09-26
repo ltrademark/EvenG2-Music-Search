@@ -263,14 +263,17 @@ export async function showResult(match: TrackMatch): Promise<void> {
 /** #4 (no result / error) — simple retry prompt. */
 export async function showNoMatch(message = 'no results found.'): Promise<void> {
   nextId = 1
+  // Whatever threw, only one tidy line reaches the lenses. Details go to Debug.
+  const w = CANVAS_W - 2 * PAD
+  const line = pxTruncate(message.replace(/\s+/g, ' ').trim() || 'no results found.', w)
   await commit({
     text: [
       textC('msg', {
         x: PAD,
         y: 110,
-        w: CANVAS_W - 2 * PAD,
+        w,
         h: 60,
-        content: `${message}\nTap once to try again`,
+        content: `${line}\nTap once to try again`,
         capture: true,
       }),
     ],
