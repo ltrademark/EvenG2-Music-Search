@@ -3,7 +3,11 @@
 ---
 
 <div align="center">
-  <img src="public/icon_large.png" width="144" height="144" alt="MuSe" />
+  <picture width="144" height="144">
+    <source media="(prefers-color-scheme: dark)" srcset="https://github.com/user-attachments/assets/be3d69bf-f7f9-4c96-a933-90edba8e0ca4">
+    <source media="(prefers-color-scheme: light)" srcset="https://github.com/user-attachments/assets/50a14a9b-8a7a-426b-81d7-d519fd3ada5b">
+    <img alt="MuSe" src="https://github.com/user-attachments/assets/50a14a9b-8a7a-426b-81d7-d519fd3ada5b" />
+  </picture>
   <h1>MuSe</h1>
   <p>Ambient music identification for Even Realities G2 smart glasses. MuSe listens to whatever is playing around you, identifies the song, and shows its cover art, title, artist, and album right on the glasses. Every match is saved to a history you can revisit and act on from your phone, and it all runs at no cost with no account or API key.</p>
   <a href="https://evenhub.evenrealities.com/landing?package_id=com.ltrademark.muse" target="_blank">
